@@ -123,7 +123,7 @@ def emitLit : (tp : Lang.language.Tp) → tp.Lit → EmitM String
       let name ← internSum (t :: ts)
       let val ← emitSumLitAt (t :: ts) i v
       return s!"{name}\{ ._{i.val} = {val} }"
-  | .fn _ _, r => return s!"f{show Nat from r}"
+  | .fn _ _, r => return s!"fn{show Nat from r}"
 
 def emitStructLitFields :
     (ts : List Lang.language.Tp) → Ast.Tp.denoteStruct (fun _ => Empty) ts → EmitM (List String)
@@ -138,6 +138,11 @@ def emitSumLitAt :
   | _ :: ts, ⟨i + 1, h⟩, v => emitSumLitAt ts ⟨i, Nat.lt_of_succ_lt_succ h⟩ v
 end
 
+def isMultiStructBuiltin {inp : List Lang.language.Tp} {out : Lang.language.Tp} :
+    Ast.Builtin Lang.language inp out → Bool
+  | .mkStruct (ts := _ :: _ :: _) => true
+  | _ => false
+
 def hlistVars : HList (fun _ : Lang.language.Tp => String) ts → List String
   | .nil => []
   | .cons x xs => x :: hlistVars xs
@@ -150,28 +155,14 @@ def usesVar (unpackedFns : List String) (target : String) (ignoreRet : Bool := f
   | .lit _ _ k => usesVar unpackedFns target ignoreRet ignoreUnpackedStructs (depth + 1) (k "")
   | .builtin b args k =>
       let sentinel := s!"__chk_{depth}__"
-      let isMultiStruct : Bool := match b with
-        | .mkStruct (ts := _ :: _ :: _) => true
-        | _ => false
-      let selfLive :=
-        if isMultiStruct then
-          usesVar unpackedFns sentinel ignoreRet true (depth + 1) (k sentinel)
-        else
-          usesVar unpackedFns sentinel ignoreRet ignoreUnpackedStructs (depth + 1) (k sentinel)
-      let argCheck :=
-        if isMultiStruct then
-          if ignoreUnpackedStructs then
-            selfLive && (hlistVars args).contains target
-          else
-            let anyUse := usesVar unpackedFns sentinel ignoreRet false (depth + 1) (k sentinel)
-            anyUse && (hlistVars args).contains target
-        else
-          selfLive && (hlistVars args).contains target
-      argCheck || usesVar unpackedFns target ignoreRet ignoreUnpackedStructs (depth + 1) (k "")
+      let ignoreSelf := !isMultiStructBuiltin b && ignoreUnpackedStructs
+      ((hlistVars args).contains target &&
+        usesVar unpackedFns sentinel ignoreRet ignoreSelf (depth + 1) (k sentinel)) ||
+        usesVar unpackedFns target ignoreRet ignoreUnpackedStructs (depth + 1) (k "")
   | .lam f k =>
       let sentinel := s!"__chk_{depth}__"
-      let selfLive := usesVar unpackedFns sentinel ignoreRet false (depth + 1) (k sentinel)
-      (selfLive && usesVar unpackedFns target false false (depth + 1) (f "")) ||
+      (usesVar unpackedFns target false false (depth + 1) (f "") &&
+        usesVar unpackedFns sentinel ignoreRet false (depth + 1) (k sentinel)) ||
         usesVar unpackedFns target ignoreRet ignoreUnpackedStructs (depth + 1) (k "")
   | .app (out := o) f x k =>
       let xUsed :=
@@ -183,28 +174,27 @@ def usesVar (unpackedFns : List String) (target : String) (ignoreRet : Bool := f
       f == target || xUsed || contUsed
   | .ite (out := o) c t e k =>
       let sentinel := s!"__chk_{depth}__"
-      let used := usesVar unpackedFns sentinel ignoreRet false (depth + 1) (k sentinel)
-      let branchDrop := isNoreturn o || (isVoid o && !used)
-      let contUsed :=
-        if isNoreturn o then false
-        else usesVar unpackedFns target ignoreRet ignoreUnpackedStructs (depth + 1) (k "")
-      c == target ||
+      let inBranches (branchDrop : Bool) : Bool :=
         usesVar unpackedFns target branchDrop false (depth + 1) t ||
-        usesVar unpackedFns target branchDrop false (depth + 1) e ||
-        contUsed
+          usesVar unpackedFns target branchDrop false (depth + 1) e
+      c == target ||
+        (inBranches false &&
+          ((!isVoid o && !isNoreturn o) ||
+            inBranches (isNoreturn o ||
+              !usesVar unpackedFns sentinel ignoreRet false (depth + 1) (k sentinel)))) ||
+        (!isNoreturn o && usesVar unpackedFns target ignoreRet ignoreUnpackedStructs (depth + 1) (k ""))
   | .match (ts := ts) (out := o) s bs k =>
       match ts with
       | [] => s == target
       | _ :: _ =>
           let sentinel := s!"__chk_{depth}__"
-          let used := usesVar unpackedFns sentinel ignoreRet false (depth + 1) (k sentinel)
-          let branchDrop := isNoreturn o || (isVoid o && !used)
-          let contUsed :=
-            if isNoreturn o then false
-            else usesVar unpackedFns target ignoreRet ignoreUnpackedStructs (depth + 1) (k "")
           s == target ||
-            usesVarBranches unpackedFns target branchDrop (depth + 1) bs ||
-            contUsed
+            (usesVarBranches unpackedFns target false (depth + 1) bs &&
+              ((!isVoid o && !isNoreturn o) ||
+                usesVarBranches unpackedFns target
+                  (!usesVar unpackedFns sentinel ignoreRet false (depth + 1) (k sentinel))
+                  (depth + 1) bs)) ||
+            (!isNoreturn o && usesVar unpackedFns target ignoreRet ignoreUnpackedStructs (depth + 1) (k ""))
   | .loop body init k =>
       init == target ||
         usesVar unpackedFns target false false (depth + 1) (body "") ||
@@ -295,26 +285,31 @@ def usesParamField (unpackedFns : List String) (param : String) (idx : Nat)
       hit || usesParamField unpackedFns param idx ignoreRet (depth + 1) (k "")
   | .lam f k =>
       let sentinel := s!"__chk_{depth}__"
-      let selfLive := usesVar unpackedFns sentinel ignoreRet false (depth + 1) (k sentinel)
-      (selfLive && usesParamField unpackedFns param idx false (depth + 1) (f "")) ||
+      (usesParamField unpackedFns param idx false (depth + 1) (f "") &&
+        usesVar unpackedFns sentinel ignoreRet false (depth + 1) (k sentinel)) ||
         usesParamField unpackedFns param idx ignoreRet (depth + 1) (k "")
   | .app (out := o) _ _ k =>
       !isNoreturn o && usesParamField unpackedFns param idx ignoreRet (depth + 1) (k "")
   | .ite (out := o) _ t e k =>
       let sentinel := s!"__chk_{depth}__"
-      let used := usesVar unpackedFns sentinel ignoreRet false (depth + 1) (k sentinel)
-      let branchDrop := isNoreturn o || (isVoid o && !used)
-      usesParamField unpackedFns param idx branchDrop (depth + 1) t ||
-        usesParamField unpackedFns param idx branchDrop (depth + 1) e ||
+      let inBranches (branchDrop : Bool) : Bool :=
+        usesParamField unpackedFns param idx branchDrop (depth + 1) t ||
+          usesParamField unpackedFns param idx branchDrop (depth + 1) e
+      (inBranches false &&
+        ((!isVoid o && !isNoreturn o) ||
+          inBranches (isNoreturn o ||
+            !usesVar unpackedFns sentinel ignoreRet false (depth + 1) (k sentinel)))) ||
         (!isNoreturn o && usesParamField unpackedFns param idx ignoreRet (depth + 1) (k ""))
   | .match (ts := ts) (out := o) _ bs k =>
       match ts with
       | [] => false
       | _ :: _ =>
           let sentinel := s!"__chk_{depth}__"
-          let used := usesVar unpackedFns sentinel ignoreRet false (depth + 1) (k sentinel)
-          let branchDrop := isNoreturn o || (isVoid o && !used)
-          usesParamFieldBranches unpackedFns param idx branchDrop (depth + 1) bs ||
+          (usesParamFieldBranches unpackedFns param idx false (depth + 1) bs &&
+            ((!isVoid o && !isNoreturn o) ||
+              usesParamFieldBranches unpackedFns param idx
+                (!usesVar unpackedFns sentinel ignoreRet false (depth + 1) (k sentinel))
+                (depth + 1) bs)) ||
             (!isNoreturn o && usesParamField unpackedFns param idx ignoreRet (depth + 1) (k ""))
   | .loop body _ k =>
       usesParamField unpackedFns param idx false (depth + 1) (body "") ||
@@ -432,7 +427,7 @@ def emitBuiltin {inp : List Lang.language.Tp} {out : Lang.language.Tp}
 def freshVar (tp : Lang.language.Tp) : EmitM String := do
   let st ← get
   set { st with nextVar := st.nextVar + 1 }
-  let prefix_ := match tp with | .fn _ _ => "f" | _ => "v"
+  let prefix_ := match tp with | .fn _ _ => "fn" | _ => "v"
   return s!"{prefix_}{st.nextVar}"
 
 def freshBlk : EmitM String := do
@@ -487,11 +482,6 @@ def projIdx? {inp : List Lang.language.Tp} {out : Lang.language.Tp} :
     Ast.Builtin Lang.language inp out → Option Nat
   | .proj i => some i.val
   | _ => none
-
-def isMultiStructBuiltin {inp : List Lang.language.Tp} {out : Lang.language.Tp} :
-    Ast.Builtin Lang.language inp out → Bool
-  | .mkStruct (ts := _ :: _ :: _) => true
-  | _ => false
 
 def emitBindStmt (ind : Nat) (x : String) (tp : Lang.language.Tp) (rhs : String)
     (used : Bool) (pureRhs : Bool) : EmitM (List String) := do

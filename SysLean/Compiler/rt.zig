@@ -118,7 +118,7 @@ pub fn write(fd: u32, buf: u64, len: u64) u64 {
 pub fn open(path: u64, flags: u32, mode: u32) u32 {
     const path_z: [*:0]const u8 = @ptrFromInt(path);
     const o_flags: std.posix.O = @bitCast(flags);
-    const rc = std.posix.system.open(path_z, o_flags, @intCast(mode));
+    const rc = std.posix.system.open(path_z, o_flags, @as(std.posix.mode_t, @intCast(mode)));
     const err = std.c.errno(rc);
     if (err != .SUCCESS) return @bitCast(-@as(i32, @intFromEnum(err)));
     return @intCast(rc);
