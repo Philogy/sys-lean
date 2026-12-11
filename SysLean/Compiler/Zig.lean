@@ -42,7 +42,7 @@ def isVoid : Lang.language.Tp → Bool
 
 def isUnpackedStructOp : (γ : Scope) → Lang.language.Op γ → Bool
   | .main, .free => true
-  | .main, .store => true
+  | .main, .store _ => true
   | .main, .read => true
   | .main, .write => true
   | .main, .openFile => true
@@ -455,10 +455,10 @@ def emitOpRhs (env : ScopeEnv) : (γ : Scope) → (e : Lang.language.Op γ) → 
       match unpackN env inp 2 with
       | [ptr, size] => return s!"rt.free({ptr}, {size})"
       | _ => throw "zig: bad arity for free"
-  | .main, .load, inp => return s!"rt.load({env.ref inp})"
-  | .main, .store, inp =>
+  | .main, .load size, inp => return s!"rt.load(u{size.bits}, {env.ref inp})"
+  | .main, .store size, inp =>
       match unpackN env inp 2 with
-      | [ptr, val] => return s!"rt.store({ptr}, {val})"
+      | [ptr, val] => return s!"rt.store(u{size.bits}, {ptr}, {val})"
       | _ => throw "zig: bad arity for store"
   | .main, .staticAlloc bytes, _ => do
       let sym ← internRodata bytes

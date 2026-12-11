@@ -36,8 +36,8 @@ inductive Prim : List (Ast.DataTp Base) → Ast.DataTp Base → Type
 inductive MainOp
   | alloc
   | free
-  | load
-  | store
+  | load (size : ByteSize)
+  | store (size : ByteSize)
   | staticAlloc (bytes : ByteArray)
   | read
   | write
@@ -56,8 +56,8 @@ def language : Language where
   input := fun
     | .main, .alloc => ⌈USize⌉
     | .main, .free => ⌈Ptr × USize⌉
-    | .main, .load => ⌈Ptr⌉
-    | .main, .store => ⌈Ptr × U8⌉
+    | .main, .load _ => ⌈Ptr⌉
+    | .main, .store size => ⌈Ptr × size.BitVec⌉
     | .main, .staticAlloc _ => ⌈Unit⌉
     | .main, .read => .struct [⌈Fd⌉, ⌈Ptr⌉, ⌈USize⌉]
     | .main, .write => .struct [⌈Fd⌉, ⌈Ptr⌉, ⌈USize⌉]
@@ -67,8 +67,8 @@ def language : Language where
   output := fun
     | .main, .alloc => ⌈Ptr⌉
     | .main, .free => ⌈Unit⌉
-    | .main, .load => ⌈U8⌉
-    | .main, .store => ⌈Unit⌉
+    | .main, .load size => ⌈size.BitVec⌉
+    | .main, .store _ => ⌈Unit⌉
     | .main, .staticAlloc _ => ⌈Ptr⌉
     | .main, .read => ⌈ISize⌉
     | .main, .write => ⌈ISize⌉
@@ -99,8 +99,8 @@ instance : Language.Print language where
   opSexp := fun
     | .main, .alloc => .atom "alloc"
     | .main, .free => .atom "free"
-    | .main, .load => .atom "load"
-    | .main, .store => .atom "store"
+    | .main, .load size => .atom s!"load.{size.bits}"
+    | .main, .store size => .atom s!"store.{size.bits}"
     | .main, .staticAlloc bytes =>
         .list (.atom "staticAlloc" :: bytes.toList.map fun b => .atom (toString b.toNat))
     | .main, .read => .atom "read"

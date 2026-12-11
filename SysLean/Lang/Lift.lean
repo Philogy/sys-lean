@@ -13,10 +13,10 @@ inductive OpRep : (γ : Scope) → SysEff γ → Type
       OpRep .main (.inl (.alloc size))
   | free (ptr : Ptr) (size : USize) :
       OpRep .main (.inl (.free ptr size))
-  | load (ptr : Ptr) :
-      OpRep .main (.inl (.load ptr))
-  | store (ptr : Ptr) (val : U8) :
-      OpRep .main (.inl (.store ptr val))
+  | load (size : ByteSize) (ptr : Ptr) :
+      OpRep .main (.inl (.load size ptr))
+  | store (size : ByteSize) (ptr : Ptr) (val : size.BitVec) :
+      OpRep .main (.inl (.store size ptr val))
   | staticAlloc (bytes : ByteArray) :
       OpRep .main (.inl (.staticAlloc bytes))
   | read (fd : Fd) (buf : Ptr) (len : USize) :
@@ -40,8 +40,8 @@ def lift : Lift language model where
   op
     | .alloc _ => .alloc
     | .free _ _ => .free
-    | .load _ => .load
-    | .store _ _ => .store
+    | .load size _ => .load size
+    | .store size _ _ => .store size
     | .staticAlloc bytes => .staticAlloc bytes
     | .read _ _ _ => .read
     | .write _ _ _ => .write
@@ -51,8 +51,8 @@ def lift : Lift language model where
   input
     | .alloc size => size
     | .free ptr size => (ptr, size)
-    | .load ptr => ptr
-    | .store ptr val => (ptr, val)
+    | .load _ ptr => ptr
+    | .store _ ptr val => (ptr, val)
     | .staticAlloc _ => ()
     | .read fd buf len => (fd, (buf, len))
     | .write fd buf len => (fd, (buf, len))
@@ -65,8 +65,8 @@ def lift : Lift language model where
   output
     | .alloc _ => .self _
     | .free _ _ => .self _
-    | .load _ => .self _
-    | .store _ _ => .self _
+    | .load _ _ => .self _
+    | .store _ _ _ => .self _
     | .staticAlloc _ => .self _
     | .read _ _ _ => .self _
     | .write _ _ _ => .self _
@@ -88,10 +88,10 @@ def freeAst (ptr : V ⌈Ptr⌉) (size : V ⌈USize⌉)
   .builtin (@Builtin.mkStruct language [⌈Ptr⌉.val, ⌈USize⌉.val]) h![ptr, size] fun ps =>
   .op (L := language) (γ := Scope.main) MainOp.free ps (fun b => Empty.elim b) k
 
-def storeAst (ptr : V ⌈Ptr⌉) (val : V ⌈U8⌉)
+def storeAst (size : ByteSize) (ptr : V ⌈Ptr⌉) (val : V ⌈size.BitVec⌉)
     (k : V ⌈Unit⌉ → Expr language V .main o) : Expr language V .main o :=
-  .builtin (@Builtin.mkStruct language [⌈Ptr⌉.val, ⌈U8⌉.val]) h![ptr, val] fun pv =>
-  .op (L := language) (γ := Scope.main) MainOp.store pv (fun b => Empty.elim b) k
+  .builtin (@Builtin.mkStruct language [⌈Ptr⌉.val, ⌈size.BitVec⌉.val]) h![ptr, val] fun pv =>
+  .op (L := language) (γ := Scope.main) (MainOp.store size) pv (fun b => Empty.elim b) k
 
 def staticAllocAst (bytes : ByteArray)
     (k : V ⌈Ptr⌉ → Expr language V .main o) : Expr language V .main o :=
@@ -159,43 +159,43 @@ variable {h : Heap language model} {o : language.Tp}
     (R := Eq) (tk := pure) (k := fun u => .ret u) fun _ => .ret rfl
   exact bind_pure (Sys.free ptr size) ▸ this
 
-@[lift_rule lift] theorem load {ptr : Ptr} {α : Type}
+@[lift_rule lift] theorem load {size : ByteSize} {ptr : Ptr} {α : Type}
     {R : model.V o → α → Prop}
-    {k : model.V ⌈U8⌉ → Expr language model.V .main o}
-    {tk : U8 → Free SysEff .main α}
+    {k : model.V ⌈size.BitVec⌉ → Expr language model.V .main o}
+    {tk : size.BitVec → Free SysEff .main α}
     (hk : ∀ b, ExprCert simSpec h (k b) R (tk b)) :
     ExprCert simSpec h
-      (.op (L := language) (γ := Scope.main) MainOp.load ptr (fun b => Empty.elim b) k) R
-      (Sys.load ptr >>= tk) :=
-  ExprCert.op (spec := simSpec) (.mk _ (.load ptr)) (blocks := fun b => Empty.elim b)
+      (.op (L := language) (γ := Scope.main) (MainOp.load size) ptr (fun b => Empty.elim b) k) R
+      (Sys.load size ptr >>= tk) :=
+  ExprCert.op (spec := simSpec) (.mk _ (.load size ptr)) (blocks := fun b => Empty.elim b)
     (fun t => nomatch t) hk
 
-@[lift_rule lift] theorem load_tail {ptr : Ptr} :
+@[lift_rule lift] theorem load_tail {size : ByteSize} {ptr : Ptr} :
     ExprCert simSpec h
-      (.op (L := language) (γ := Scope.main) MainOp.load ptr (fun b => Empty.elim b)
+      (.op (L := language) (γ := Scope.main) (MainOp.load size) ptr (fun b => Empty.elim b)
         fun v => .ret v)
-      Eq (Sys.load ptr) := by
-  have := load (h := h) (ptr := ptr) (o := ⌈U8⌉)
+      Eq (Sys.load size ptr) := by
+  have := load (h := h) (size := size) (ptr := ptr) (o := ⌈size.BitVec⌉)
     (R := Eq) (tk := pure) (k := fun v => .ret v) fun _ => .ret rfl
-  exact bind_pure (Sys.load ptr) ▸ this
+  exact bind_pure (Sys.load size ptr) ▸ this
 
-@[lift_rule lift] theorem store {ptr : Ptr} {val : U8} {α : Type}
+@[lift_rule lift] theorem store {size : ByteSize} {ptr : Ptr} {val : size.BitVec} {α : Type}
     {R : model.V o → α → Prop}
     {k : model.V ⌈Unit⌉ → Expr language model.V .main o}
     {tk : Unit → Free SysEff .main α}
     (hk : ∀ u, ExprCert simSpec h (k u) R (tk u)) :
-    ExprCert simSpec h (storeAst ptr val k) R (Sys.store ptr val >>= tk) :=
+    ExprCert simSpec h (storeAst size ptr val k) R (Sys.store size ptr val >>= tk) :=
   ExprCert.builtin (spec := simSpec) (γ := Scope.main)
-    (b := @Builtin.mkStruct language [⌈Ptr⌉.val, ⌈U8⌉.val])
+    (b := @Builtin.mkStruct language [⌈Ptr⌉.val, ⌈size.BitVec⌉.val])
     (r := (ptr, val)) rfl <|
-  ExprCert.op (spec := simSpec) (.mk _ (.store ptr val)) (blocks := fun b => Empty.elim b)
+  ExprCert.op (spec := simSpec) (.mk _ (.store size ptr val)) (blocks := fun b => Empty.elim b)
     (fun t => nomatch t) hk
 
-@[lift_rule lift] theorem store_tail {ptr : Ptr} {val : U8} :
-    ExprCert simSpec h (storeAst ptr val fun u => .ret u) Eq (Sys.store ptr val) := by
-  have := store (h := h) (ptr := ptr) (val := val) (o := ⌈Unit⌉)
+@[lift_rule lift] theorem store_tail {size : ByteSize} {ptr : Ptr} {val : size.BitVec} :
+    ExprCert simSpec h (storeAst size ptr val fun u => .ret u) Eq (Sys.store size ptr val) := by
+  have := store (h := h) (size := size) (ptr := ptr) (val := val) (o := ⌈Unit⌉)
     (R := Eq) (tk := pure) (k := fun u => .ret u) fun _ => .ret rfl
-  exact bind_pure (Sys.store ptr val) ▸ this
+  exact bind_pure (Sys.store size ptr val) ▸ this
 
 @[lift_rule lift] theorem staticAlloc {bytes : ByteArray} {α : Type}
     {R : model.V o → α → Prop}

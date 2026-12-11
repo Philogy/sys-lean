@@ -114,7 +114,7 @@ def readFirstByte (flags : OpenFlags) : SysM (Option U8) := do
         Sys.free buf 1
         pure Option.none
       else
-        let b ← Sys.load buf
+        let b ← Sys.load .b1 buf
         Sys.free buf 1
         pure (Option.some b)
 

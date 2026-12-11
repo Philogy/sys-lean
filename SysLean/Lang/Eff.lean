@@ -15,8 +15,8 @@ inductive Scope : Type
 inductive MemOp : Type
   | alloc (size : USize)
   | free (ptr : Ptr) (size : USize)
-  | load (ptr : Ptr)
-  | store (ptr : Ptr) (val : U8)
+  | load (size : ByteSize) (ptr : Ptr)
+  | store (size : ByteSize) (ptr : Ptr) (val : size.BitVec)
   | staticAlloc (bytes : ByteArray)
 
 @[implicit_reducible] def MemEff : Scope → Type
@@ -26,8 +26,8 @@ instance : Freigen.Eff.Spec (Γ := Scope) MemEff where
   output := fun
     | .main, .alloc _ => Ptr
     | .main, .free _ _ => Unit
-    | .main, .load _ => U8
-    | .main, .store _ _ => Unit
+    | .main, .load size _ => size.BitVec
+    | .main, .store _ _ _ => Unit
     | .main, .staticAlloc _ => Ptr
   blockTag := fun
     | .main, _ => PEmpty
@@ -84,11 +84,11 @@ def alloc (size : USize) : SysM Ptr :=
 def free (ptr : Ptr) (size : USize) : SysM Unit :=
   Free.op (E := SysEff) (γ := .main) (.inl (.free ptr size)) nofun
 
-def load (ptr : Ptr) : SysM U8 :=
-  Free.op (E := SysEff) (γ := .main) (.inl (.load ptr)) nofun
+def load (comptime size : ByteSize) (ptr : Ptr) : SysM size.BitVec :=
+  Free.op (E := SysEff) (γ := .main) (.inl (.load size ptr)) nofun
 
-def store (ptr : Ptr) (val : U8) : SysM Unit :=
-  Free.op (E := SysEff) (γ := .main) (.inl (.store ptr val)) nofun
+def store (comptime size : ByteSize) (ptr : Ptr) (val : size.BitVec) : SysM Unit :=
+  Free.op (E := SysEff) (γ := .main) (.inl (.store size ptr val)) nofun
 
 def staticAlloc (comptime bytes : ByteArray) : SysM Ptr :=
   Free.op (E := SysEff) (γ := .main) (.inl (.staticAlloc bytes)) nofun

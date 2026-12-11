@@ -93,12 +93,16 @@ pub fn free(ptr: u64, size: u64) void {
     std.c.free(@ptrFromInt(ptr));
 }
 
-pub fn load(ptr: u64) u8 {
-    return @as(*const u8, @ptrFromInt(ptr)).*;
+comptime {
+    if (@import("builtin").cpu.arch.endian() != .little) @compileError("SysLean targets little-endian memory");
 }
 
-pub fn store(ptr: u64, val: u8) void {
-    @as(*u8, @ptrFromInt(ptr)).* = val;
+pub fn load(comptime T: type, ptr: u64) T {
+    return @as(*align(1) const T, @ptrFromInt(ptr)).*;
+}
+
+pub fn store(comptime T: type, ptr: u64, val: T) void {
+    @as(*align(1) T, @ptrFromInt(ptr)).* = val;
 }
 
 pub fn read(fd: u32, buf: u64, len: u64) u64 {

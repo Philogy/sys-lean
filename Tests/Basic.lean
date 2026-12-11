@@ -7,8 +7,8 @@ namespace Tests.Basic
 
 def memRoundtrip (x : U8) : SysM U8 := do
   let ptr ← Sys.alloc 1
-  Sys.store ptr x
-  let v ← Sys.load ptr
+  Sys.store .b1 ptr x
+  let v ← Sys.load .b1 ptr
   Sys.free ptr 1
   pure v
 

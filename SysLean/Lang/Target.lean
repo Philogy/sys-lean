@@ -5,15 +5,30 @@ inductive Endianness
   | big
   deriving DecidableEq, Repr, BEq
 
+structure ByteSize where
+  ofFin : Fin 6
+
+@[reducible] def ByteSize.bytes (z : ByteSize) : Nat := 2^z.ofFin.val
+@[reducible] def ByteSize.bits (z : ByteSize) : Nat := 8 * z.bytes
+@[reducible] def ByteSize.BitVec (z : ByteSize) : Type := _root_.BitVec z.bits
+
+abbrev ByteSize.b1 : ByteSize := ⟨⟨0, by decide⟩⟩
+abbrev ByteSize.b2 : ByteSize := ⟨⟨1, by decide⟩⟩
+abbrev ByteSize.b4 : ByteSize := ⟨⟨2, by decide⟩⟩
+abbrev ByteSize.b8 : ByteSize := ⟨⟨3, by decide⟩⟩
+abbrev ByteSize.b16 : ByteSize := ⟨⟨4, by decide⟩⟩
+abbrev ByteSize.b32 : ByteSize := ⟨⟨5, by decide⟩⟩
+
 namespace Target
 
-abbrev byteBits : Nat := 8
-abbrev ptrBits : Nat := 64
+abbrev size : ByteSize := .b8
+abbrev byteBits : Nat := size.bytes
+abbrev ptrBits : Nat := size.bits
 abbrev ptrBytes : Nat := Nat.divExact ptrBits byteBits (by decide)
 abbrev usizeBits : Nat := ptrBits
 abbrev usizeBytes : Nat := ptrBytes
 def endianness : Endianness := .little
-abbrev naturalAlign : Nat := 8
+abbrev naturalAlign : Nat := size.bytes
 abbrev maxAlign : Nat := 16
 abbrev fdBits : Nat := 32
 abbrev errnoBits : Nat := 32
