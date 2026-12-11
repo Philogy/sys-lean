@@ -1,0 +1,4 @@
+/.lake
+/zig-out
+/.zig-cache
+/data
