@@ -19,7 +19,7 @@ def processChunk (t : Table) (buf len : U64) : SysM U64 := do
   let mut temp : U64 := 0
   let mut neg := false
   for i in (0 : U64)...<len do
-    let b ← Sys.load (buf + i)
+    let b ← Sys.load .b1 (buf + i)
     if inName then
       if b == 59 then
         nameLen := i - lineStart
@@ -49,7 +49,7 @@ def processTail (t : Table) (buf carry : U64) : SysM Unit :=
   if carry == 0 then
     pure ()
   else do
-    Sys.store (buf + carry) 10
+    Sys.store .b1 (buf + carry) 10
     let _ ← processChunk t buf (carry + 1)
     pure ()
 

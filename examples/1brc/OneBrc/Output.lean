@@ -7,7 +7,7 @@ open SysLean
 namespace OneBrc
 
 def putByte (p : Ptr) (b : U8) : SysM Ptr := do
-  Sys.store p b
+  Sys.store .b1 p b
   pure (p + 1)
 
 def putBytes (p src len : U64) : SysM Ptr := do
@@ -23,7 +23,7 @@ def putUInt (p : Ptr) (n : U64) : SysM Ptr := do
   let mut q := p
   let mut d := div
   for _ in (0 : U64)...<20 do
-    Sys.store q (((n / d) % 10).setWidth 8 + 48)
+    Sys.store .b1 q (((n / d) % 10).setWidth 8 + 48)
     q := q + 1
     if d == 1 then
       break

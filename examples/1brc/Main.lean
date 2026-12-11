@@ -12,7 +12,7 @@ open OneBrc
 def run (_ : Unit) : SysM Empty := do
   let pathBuf ← Sys.alloc 4096
   let pathLen ← readLine stdinFd pathBuf 4095
-  Sys.store (pathBuf + pathLen) 0
+  Sys.store .b1 (pathBuf + pathLen) 0
   let fd ← Sys.openFile pathBuf 0 0
   if fd.slt 0 then
     fail "error: cannot open input file\n"
@@ -32,7 +32,7 @@ def run (_ : Unit) : SysM Empty := do
 
 lift_program liftedRun := run via Lang.lift using [
   tableCap, tableMask, arenaCap, chunkCap, fnvOffset, fnvPrime,
-  storeU16, storeU64, loadU16, loadU64, storePair, loadPair, Layout.size,
+  storePair, loadPair, Layout.size,
   storeKey, loadKey, storeStats, loadStats,
   copyBytes, fillBytes, bytesEq, bytesLt,
   writeAll, readLine, fail,
