@@ -12,7 +12,7 @@ open OneBrc
 def run (_ : Unit) : SysM Empty := do
   let pathBuf ← Sys.alloc 4096
   let pathLen ← readLine stdinFd pathBuf 4095
-  Sys.store .b1 (pathBuf + pathLen) 0
+  Sys.store .b8 (pathBuf + pathLen) 0
   let fd ← Sys.openFile pathBuf 0 0
   if fd.slt 0 then
     fail "error: cannot open input file\n"

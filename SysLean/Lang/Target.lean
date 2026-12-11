@@ -5,24 +5,37 @@ inductive Endianness
   | big
   deriving DecidableEq, Repr, BEq
 
-structure ByteSize where
-  ofFin : Fin 6
+inductive ByteSize
+  | b8
+  | b16
+  | b32
+  | b64
+  | b128
+  | b256
+  deriving DecidableEq, Repr
 
-@[reducible] def ByteSize.bytes (z : ByteSize) : Nat := 2^z.ofFin.val
-@[reducible] def ByteSize.bits (z : ByteSize) : Nat := 8 * z.bytes
+@[reducible] def ByteSize.bytes : ByteSize → Nat
+  | .b8 => 1
+  | .b16 => 2
+  | .b32 => 4
+  | .b64 => 8
+  | .b128 => 16
+  | .b256 => 32
+
+@[reducible] def ByteSize.bits : ByteSize → Nat
+  | .b8 => 8
+  | .b16 => 16
+  | .b32 => 32
+  | .b64 => 64
+  | .b128 => 128
+  | .b256 => 256
+
 @[reducible] def ByteSize.BitVec (z : ByteSize) : Type := _root_.BitVec z.bits
-
-abbrev ByteSize.b1 : ByteSize := ⟨⟨0, by decide⟩⟩
-abbrev ByteSize.b2 : ByteSize := ⟨⟨1, by decide⟩⟩
-abbrev ByteSize.b4 : ByteSize := ⟨⟨2, by decide⟩⟩
-abbrev ByteSize.b8 : ByteSize := ⟨⟨3, by decide⟩⟩
-abbrev ByteSize.b16 : ByteSize := ⟨⟨4, by decide⟩⟩
-abbrev ByteSize.b32 : ByteSize := ⟨⟨5, by decide⟩⟩
 
 namespace Target
 
-abbrev size : ByteSize := .b8
-abbrev byteBits : Nat := size.bytes
+abbrev size : ByteSize := .b64
+abbrev byteBits : Nat := 8
 abbrev ptrBits : Nat := size.bits
 abbrev ptrBytes : Nat := Nat.divExact ptrBits byteBits (by decide)
 abbrev usizeBits : Nat := ptrBits

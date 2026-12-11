@@ -25,7 +25,7 @@ def readLine (fd : Fd) (buf cap : U64) : SysM U64 := do
     let n ← Sys.read fd (buf + len) 1
     if n.sle 0 then
       break
-    let b ← Sys.load .b1 (buf + len)
+    let b ← Sys.load .b8 (buf + len)
     if b == 10 then
       break
     len := len + 1

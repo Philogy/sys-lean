@@ -21,28 +21,23 @@ end Layout
 
 instance : Layout U8 where
   fields := [1]
-  store := Sys.store .b1
-  load := Sys.load .b1
-
-instance : Layout U16 where
-  fields := [2]
-  store := Sys.store .b2
-  load := Sys.load .b2
-
-instance : Layout U32 where
-  fields := [4]
-  store := Sys.store .b4
-  load := Sys.load .b4
-
-instance : Layout U64 where
-  fields := [8]
   store := Sys.store .b8
   load := Sys.load .b8
 
-instance : Layout Ptr where
-  fields := [Target.size.bytes]
-  store := Sys.store Target.size
-  load := Sys.load Target.size
+instance : Layout U16 where
+  fields := [2]
+  store := Sys.store .b16
+  load := Sys.load .b16
+
+instance : Layout U32 where
+  fields := [4]
+  store := Sys.store .b32
+  load := Sys.load .b32
+
+instance : Layout U64 where
+  fields := [8]
+  store := Sys.store .b64
+  load := Sys.load .b64
 
 def storePair {comptime α β : Type} [Layout α] [Layout β] (p : Ptr) (x : α × β) : SysM Unit := do
   Layout.store p x.1
