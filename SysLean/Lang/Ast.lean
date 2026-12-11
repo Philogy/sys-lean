@@ -17,11 +17,11 @@ abbrev reify {B : Type} (α : Type) [inst : Reifies B α] : Ast.DataTp B :=
 
 instance {B : Type} {n : Nat} : Reifies B (BitVec n) := ⟨.int n⟩
 instance {B : Type} : Reifies B Bool := ⟨.bool⟩
-instance {B : Type} : Reifies B Unit := ⟨.unit⟩
+instance {B : Type} : Reifies B Unit := ⟨.struct []⟩
 instance {B : Type} {α : Type} [h : Reifies B α] : Reifies B (Array α) := ⟨.array h.dataTp⟩
 instance {B : Type} {n : Nat} {α : Type} [h : Reifies B α] : Reifies B (Vector α n) := ⟨.vec n h.dataTp⟩
 instance {B : Type} {α β : Type} [ha : Reifies B α] [hb : Reifies B β] :
-    Reifies B (α × β) := ⟨.prod ha.dataTp hb.dataTp⟩
+    Reifies B (α × β) := ⟨.struct [ha.dataTp, hb.dataTp]⟩
 
 inductive Base
   | empty
@@ -59,10 +59,10 @@ def language : Language where
     | .main, .load => ⌈Ptr⌉
     | .main, .store => ⌈Ptr × U8⌉
     | .main, .staticAlloc _ => ⌈Unit⌉
-    | .main, .read => ⌈Fd × Ptr × USize⌉
-    | .main, .write => ⌈Fd × Ptr × USize⌉
+    | .main, .read => .struct [⌈Fd⌉, ⌈Ptr⌉, ⌈USize⌉]
+    | .main, .write => .struct [⌈Fd⌉, ⌈Ptr⌉, ⌈USize⌉]
     | .main, .exit => ⌈I32⌉
-    | .main, .openFile => ⌈Ptr × OpenFlags × U32⌉
+    | .main, .openFile => .struct [⌈Ptr⌉, ⌈OpenFlags⌉, ⌈U32⌉]
     | .main, .close => ⌈Fd⌉
   output := fun
     | .main, .alloc => ⌈Ptr⌉

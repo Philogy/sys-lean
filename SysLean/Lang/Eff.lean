@@ -1,5 +1,6 @@
 import Freigen.Eff
 import Freigen.Free.Basic
+import Freigen.Ast.Macro
 import SysLean.Lang.Target
 
 open Freigen
@@ -89,7 +90,7 @@ def load (ptr : Ptr) : SysM U8 :=
 def store (ptr : Ptr) (val : U8) : SysM Unit :=
   Free.op (E := SysEff) (γ := .main) (.inl (.store ptr val)) nofun
 
-def staticAlloc (bytes : ByteArray) : SysM Ptr :=
+def staticAlloc (comptime bytes : ByteArray) : SysM Ptr :=
   Free.op (E := SysEff) (γ := .main) (.inl (.staticAlloc bytes)) nofun
 
 def read (fd : Fd) (buf : Ptr) (len : USize) : SysM ISize :=

@@ -1,8 +1,6 @@
 const std = @import("std");
 
-pub fn Pair(comptime A: type, comptime B: type) type {
-    return struct { _0: A, _1: B };
-}
+pub const Empty = enum {};
 
 pub fn bvUDiv(comptime n: u16, a: @Int(.unsigned, n), b: @Int(.unsigned, n)) @Int(.unsigned, n) {
     if (b == 0) return 0;

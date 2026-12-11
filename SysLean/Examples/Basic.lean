@@ -77,16 +77,16 @@ pub fn syslean_main(v0: void) noreturn {
     const v2: u64 = @intFromPtr(&rodata_0);
     const v3: u32 = 1;
     const v4: u64 = 12;
-    const v7: u64 = rt.write(v3, v2, v4);
-    const v8: u64 = 0;
-    const v9: bool = rt.bvSLt(64, v7, v8);
-    if (v9) {
-        const v11: u64 = 0 -% v7;
-        const v12: u32 = rt.bvCast(64, 32, v11);
-        rt.exit(v12);
+    const v6: u64 = rt.write(v3, v2, v4);
+    const v7: u64 = 0;
+    const v8: bool = rt.bvSLt(64, v6, v7);
+    if (v8) {
+        const v10: u64 = 0 -% v6;
+        const v11: u32 = rt.bvCast(64, 32, v10);
+        rt.exit(v11);
     } else {
-        const v14: u32 = 0;
-        rt.exit(v14);
+        const v13: u32 = 0;
+        rt.exit(v13);
     }
 }
 
@@ -102,23 +102,23 @@ info: const rodata_0 = [_]u8{ 105, 110, 112, 117, 116, 46, 116, 120, 116, 0 };
 pub fn syslean_main(v0: u32) u64 {
     const v2: u64 = @intFromPtr(&rodata_0);
     const v3: u32 = 0;
-    const v6: u32 = rt.open(v2, v0, v3);
-    const v7: u32 = 0;
-    const v8: bool = rt.bvSLt(32, v6, v7);
-    const v9: u64 = if (v8) blk_0: {
-        const v10: u64 = rt.bvSExt(32, 64, v6);
-        break :blk_0 v10;
+    const v5: u32 = rt.open(v2, v0, v3);
+    const v6: u32 = 0;
+    const v7: bool = rt.bvSLt(32, v5, v6);
+    const v8: u64 = if (v7) blk_0: {
+        const v9: u64 = rt.bvSExt(32, 64, v5);
+        break :blk_0 v9;
     } else blk_1: {
-        const v11: u64 = 64;
-        const v12: u64 = rt.alloc(v11);
-        const v13: u64 = 64;
-        const v16: u64 = rt.read(v6, v12, v13);
-        _ = rt.close(v6);
-        const v18: u64 = 64;
-        rt.free(v12, v18);
-        break :blk_1 v16;
+        const v10: u64 = 64;
+        const v11: u64 = rt.alloc(v10);
+        const v12: u64 = 64;
+        const v14: u64 = rt.read(v5, v11, v12);
+        _ = rt.close(v5);
+        const v16: u64 = 64;
+        rt.free(v11, v16);
+        break :blk_1 v14;
     };
-    return v9;
+    return v8;
 }
 -/
 #guard_msgs in #zig liftedOpenReadClose.ast

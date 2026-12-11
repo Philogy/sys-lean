@@ -85,12 +85,12 @@ variable {V : language.Tp → Type} {o : language.Tp}
 
 def freeAst (ptr : V ⌈Ptr⌉) (size : V ⌈USize⌉)
     (k : V ⌈Unit⌉ → Expr language V .main o) : Expr language V .main o :=
-  .builtin .pair h![ptr, size] fun ps =>
+  .builtin (@Builtin.mkStruct language [⌈Ptr⌉.val, ⌈USize⌉.val]) h![ptr, size] fun ps =>
   .op (L := language) (γ := Scope.main) MainOp.free ps (fun b => Empty.elim b) k
 
 def storeAst (ptr : V ⌈Ptr⌉) (val : V ⌈U8⌉)
     (k : V ⌈Unit⌉ → Expr language V .main o) : Expr language V .main o :=
-  .builtin .pair h![ptr, val] fun pv =>
+  .builtin (@Builtin.mkStruct language [⌈Ptr⌉.val, ⌈U8⌉.val]) h![ptr, val] fun pv =>
   .op (L := language) (γ := Scope.main) MainOp.store pv (fun b => Empty.elim b) k
 
 def staticAllocAst (bytes : ByteArray)
@@ -100,20 +100,17 @@ def staticAllocAst (bytes : ByteArray)
 
 def readAst (fd : V ⌈Fd⌉) (buf : V ⌈Ptr⌉) (len : V ⌈USize⌉)
     (k : V ⌈ISize⌉ → Expr language V .main o) : Expr language V .main o :=
-  .builtin .pair h![buf, len] fun bl =>
-  .builtin .pair h![fd, bl] fun fbl =>
+  .builtin (@Builtin.mkStruct language [⌈Fd⌉.val, ⌈Ptr⌉.val, ⌈USize⌉.val]) h![fd, buf, len] fun fbl =>
   .op (L := language) (γ := Scope.main) MainOp.read fbl (fun b => Empty.elim b) k
 
 def writeAst (fd : V ⌈Fd⌉) (buf : V ⌈Ptr⌉) (len : V ⌈USize⌉)
     (k : V ⌈ISize⌉ → Expr language V .main o) : Expr language V .main o :=
-  .builtin .pair h![buf, len] fun bl =>
-  .builtin .pair h![fd, bl] fun fbl =>
+  .builtin (@Builtin.mkStruct language [⌈Fd⌉.val, ⌈Ptr⌉.val, ⌈USize⌉.val]) h![fd, buf, len] fun fbl =>
   .op (L := language) (γ := Scope.main) MainOp.write fbl (fun b => Empty.elim b) k
 
 def openFileAst (path : V ⌈Ptr⌉) (flags : V ⌈OpenFlags⌉) (mode : V ⌈U32⌉)
     (k : V ⌈I32⌉ → Expr language V .main o) : Expr language V .main o :=
-  .builtin .pair h![flags, mode] fun fm =>
-  .builtin .pair h![path, fm] fun pfm =>
+  .builtin (@Builtin.mkStruct language [⌈Ptr⌉.val, ⌈OpenFlags⌉.val, ⌈U32⌉.val]) h![path, flags, mode] fun pfm =>
   .op (L := language) (γ := Scope.main) MainOp.openFile pfm (fun b => Empty.elim b) k
 
 end Templates
@@ -151,7 +148,7 @@ variable {h : Heap language model} {o : language.Tp}
     (hk : ∀ u, ExprCert simSpec h (k u) R (tk u)) :
     ExprCert simSpec h (freeAst ptr size k) R (Sys.free ptr size >>= tk) :=
   ExprCert.builtin (spec := simSpec) (γ := Scope.main)
-    (b := @Builtin.pair language ⌈Ptr⌉ ⌈USize⌉)
+    (b := @Builtin.mkStruct language [⌈Ptr⌉.val, ⌈USize⌉.val])
     (r := (ptr, size)) rfl <|
   ExprCert.op (spec := simSpec) (.mk _ (.free ptr size)) (blocks := fun b => Empty.elim b)
     (fun t => nomatch t) hk
@@ -189,7 +186,7 @@ variable {h : Heap language model} {o : language.Tp}
     (hk : ∀ u, ExprCert simSpec h (k u) R (tk u)) :
     ExprCert simSpec h (storeAst ptr val k) R (Sys.store ptr val >>= tk) :=
   ExprCert.builtin (spec := simSpec) (γ := Scope.main)
-    (b := @Builtin.pair language ⌈Ptr⌉ ⌈U8⌉)
+    (b := @Builtin.mkStruct language [⌈Ptr⌉.val, ⌈U8⌉.val])
     (r := (ptr, val)) rfl <|
   ExprCert.op (spec := simSpec) (.mk _ (.store ptr val)) (blocks := fun b => Empty.elim b)
     (fun t => nomatch t) hk
@@ -223,10 +220,7 @@ variable {h : Heap language model} {o : language.Tp}
     (hk : ∀ r, ExprCert simSpec h (k r) R (tk r)) :
     ExprCert simSpec h (readAst fd buf len k) R (Sys.read fd buf len >>= tk) :=
   ExprCert.builtin (spec := simSpec) (γ := Scope.main)
-    (b := @Builtin.pair language ⌈Ptr⌉ ⌈USize⌉)
-    (r := (buf, len)) rfl <|
-  ExprCert.builtin (spec := simSpec) (γ := Scope.main)
-    (b := @Builtin.pair language ⌈Fd⌉ ⌈Ptr × USize⌉)
+    (b := @Builtin.mkStruct language [⌈Fd⌉.val, ⌈Ptr⌉.val, ⌈USize⌉.val])
     (r := (fd, (buf, len))) rfl <|
   ExprCert.op (spec := simSpec) (.mk _ (.read fd buf len)) (blocks := fun b => Empty.elim b)
     (fun t => nomatch t) hk
@@ -244,10 +238,7 @@ variable {h : Heap language model} {o : language.Tp}
     (hk : ∀ r, ExprCert simSpec h (k r) R (tk r)) :
     ExprCert simSpec h (writeAst fd buf len k) R (Sys.write fd buf len >>= tk) :=
   ExprCert.builtin (spec := simSpec) (γ := Scope.main)
-    (b := @Builtin.pair language ⌈Ptr⌉ ⌈USize⌉)
-    (r := (buf, len)) rfl <|
-  ExprCert.builtin (spec := simSpec) (γ := Scope.main)
-    (b := @Builtin.pair language ⌈Fd⌉ ⌈Ptr × USize⌉)
+    (b := @Builtin.mkStruct language [⌈Fd⌉.val, ⌈Ptr⌉.val, ⌈USize⌉.val])
     (r := (fd, (buf, len))) rfl <|
   ExprCert.op (spec := simSpec) (.mk _ (.write fd buf len)) (blocks := fun b => Empty.elim b)
     (fun t => nomatch t) hk
@@ -285,10 +276,7 @@ variable {h : Heap language model} {o : language.Tp}
     (hk : ∀ r, ExprCert simSpec h (k r) R (tk r)) :
     ExprCert simSpec h (openFileAst path flags mode k) R (Sys.openFile path flags mode >>= tk) :=
   ExprCert.builtin (spec := simSpec) (γ := Scope.main)
-    (b := @Builtin.pair language ⌈OpenFlags⌉ ⌈U32⌉)
-    (r := (flags, mode)) rfl <|
-  ExprCert.builtin (spec := simSpec) (γ := Scope.main)
-    (b := @Builtin.pair language ⌈Ptr⌉ ⌈OpenFlags × U32⌉)
+    (b := @Builtin.mkStruct language [⌈Ptr⌉.val, ⌈OpenFlags⌉.val, ⌈U32⌉.val])
     (r := (path, (flags, mode))) rfl <|
   ExprCert.op (spec := simSpec) (.mk _ (.openFile path flags mode)) (blocks := fun b => Empty.elim b)
     (fun t => nomatch t) hk
