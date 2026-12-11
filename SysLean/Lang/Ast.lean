@@ -24,12 +24,11 @@ instance {B : Type} {α β : Type} [ha : Reifies B α] [hb : Reifies B β] :
     Reifies B (α × β) := ⟨.struct [ha.dataTp, hb.dataTp]⟩
 
 inductive Base
-  | empty
   deriving DecidableEq
 
 scoped notation:max "⌈" α "⌉" => reify (B := Base) α
 
-instance : Reifies Base Empty := ⟨.base .empty⟩
+instance : Reifies Base Empty := ⟨.sum []⟩
 
 inductive Prim : List (Ast.DataTp Base) → Ast.DataTp Base → Type
 
@@ -88,8 +87,7 @@ def language : Language where
 
 instance : Coe (Ast.DataTp Base) language.Tp := ⟨Subtype.val⟩
 
-def Base.sexp : Base → Sexp
-  | .empty => .atom "empty"
+def Base.sexp : Base → Sexp := nofun
 
 instance : Language.Print language where
   baseSexp := Base.sexp
@@ -111,8 +109,7 @@ instance : Language.Print language where
   blockName := fun
     | .main, _, b => nomatch b
 
-abbrev Base.denote : Base → Type
-  | .empty => Empty
+abbrev Base.denote : Base → Type := nofun
 
 def model : language.Model where
   denote := Base.denote

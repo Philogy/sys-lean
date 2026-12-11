@@ -32,7 +32,6 @@ def indent (n : Nat) : String :=
   "".pushn ' ' (n * 4)
 
 def isNoreturn : Lang.language.Tp → Bool
-  | .base .empty => true
   | .sum [] => true
   | _ => false
 
@@ -50,7 +49,7 @@ def isUnpackedStructOp : (γ : Scope) → Lang.language.Op γ → Bool
 
 mutual
 partial def tpToZig : Lang.language.Tp → EmitM String
-  | .base .empty => return "rt.Empty"
+  | .base b => nomatch b
   | .int n => return s!"u{n}"
   | .bool => return "bool"
   | .array _ => throw "zig: `Array` is not supported in SysLean"

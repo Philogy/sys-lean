@@ -34,8 +34,12 @@ def lift : Lift language model where
   SrcOp := SysEff
   srcSpec := (inferInstance : Eff.Spec (Γ := Scope) SysEff)
   Rep := Lift.IdRep language model
-  erase | .self _ => fun v => v
-  erase_injective | .self _ => fun _ _ h => h
+  erase
+    | .self _ => fun v => v
+    | .empty => Empty.elim
+  erase_injective
+    | .self _ => fun _ _ h => h
+    | .empty => fun e => e.elim
   OpRep := OpRep
   op
     | .alloc _ => .alloc
@@ -70,14 +74,12 @@ def lift : Lift language model where
     | .staticAlloc _ => .self _
     | .read _ _ _ => .self _
     | .write _ _ _ => .self _
-    | .exit _ => .self _
+    | .exit _ => .empty
     | .openFile _ _ _ => .self _
     | .close _ => .self _
 
 abbrev simSpec : Free.SimSpec (language.denote model) SysEff :=
   lift.simSpec
-
-attribute [lift_base lift] Base.empty
 
 section Templates
 
@@ -253,20 +255,21 @@ variable {h : Heap language model} {o : language.Tp}
     {R : model.V o → α → Prop}
     {k : model.V ⌈Empty⌉ → Expr language model.V .main o}
     {tk : Empty → Free SysEff .main α}
-    (hk : ∀ e, ExprCert simSpec h (k e) R (tk e)) :
+    (hk : ∀ v e, v = lift.erase .empty e → ExprCert simSpec h (k v) R (tk e)) :
     ExprCert simSpec h
       (.op (L := language) (γ := Scope.main) MainOp.exit code (fun b => Empty.elim b) k) R
       (Sys.exit code >>= tk) :=
   ExprCert.op (spec := simSpec) (.mk _ (.exit code)) (blocks := fun b => Empty.elim b)
-    (fun t => nomatch t) hk
+    (fun t => nomatch t) fun e => hk _ e rfl
 
 @[lift_rule lift] theorem exit_tail {code : I32} :
     ExprCert simSpec h
       (.op (L := language) (γ := Scope.main) MainOp.exit code (fun b => Empty.elim b)
         fun e => .ret e)
-      Eq (Sys.exit code) := by
+      (fun v e => v = lift.erase .empty e) (Sys.exit code) := by
   have := exit (h := h) (code := code) (o := ⌈Empty⌉)
-    (R := Eq) (tk := pure) (k := fun e => .ret e) fun _ => .ret rfl
+    (R := fun v e => v = lift.erase .empty e) (tk := pure) (k := fun e => .ret e)
+    fun _ e he => .ret he
   exact bind_pure (Sys.exit code) ▸ this
 
 @[lift_rule lift] theorem openFile {path : Ptr} {flags : OpenFlags} {mode : U32} {α : Type}

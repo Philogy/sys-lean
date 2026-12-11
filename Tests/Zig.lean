@@ -52,6 +52,7 @@ def main : IO Unit := do
   emitAndCompile dir "maybeFree" Tests.Features.liftedMaybeFree.ast
   emitAndCompile dir "entryAdd4" Tests.Features.liftedEntryAdd4.ast
   emitAndCompile dir "sendTwo" Tests.Features.liftedSendTwo.ast
+  emitAndCompile dir "exitEarly" Tests.Features.liftedExitEarly.ast
 
   checkZigText "entryAdd4" Tests.Features.liftedEntryAdd4.ast
     ["u64, ", "u32, ", "u16, ", "u8) u64"] ["struct {"]

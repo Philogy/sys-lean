@@ -200,4 +200,14 @@ example : progCallCount liftedSendTwo.ast = 5 := rfl
 /-- info: 'Tests.Features.liftedSendTwo.cert' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms liftedSendTwo.cert
 
+def exitEarly (x : U64) : SysM U64 := do
+  if x == 0 then
+    nomatch ← Sys.exit 3
+  pure (x + 1)
+
+lift_program liftedExitEarly := exitEarly via Lang.lift
+
+/-- info: 'Tests.Features.liftedExitEarly.cert' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms liftedExitEarly.cert
+
 end Tests.Features
