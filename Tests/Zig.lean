@@ -1,5 +1,6 @@
 import Tests.Basic
 import Tests.Features
+import Tests.SysLib
 
 def emitAndCompile (dir : System.FilePath) (name : String)
     {γ : SysLean.Scope} {iT oT : Freigen.Ast.DataTp SysLean.Lang.Base}
@@ -53,6 +54,11 @@ def main : IO Unit := do
   emitAndCompile dir "entryAdd4" Tests.Features.liftedEntryAdd4.ast
   emitAndCompile dir "sendTwo" Tests.Features.liftedSendTwo.ast
   emitAndCompile dir "exitEarly" Tests.Features.liftedExitEarly.ast
+  emitAndCompile dir "refProgram" Tests.SysLib.liftedRefProgram.ast
+  emitAndCompile dir "structProgram" Tests.SysLib.liftedStructProgram.ast
+  emitAndCompile dir "vecProgram" Tests.SysLib.liftedVecProgram.ast
+  emitAndCompile dir "vecStructProgram" Tests.SysLib.liftedVecStructProgram.ast
+  emitAndCompile dir "reallocProgram" Tests.SysLib.liftedReallocProgram.ast
 
   checkZigText "entryAdd4" Tests.Features.liftedEntryAdd4.ast
     ["u64, ", "u32, ", "u16, ", "u8) u64"] ["struct {"]

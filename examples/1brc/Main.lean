@@ -15,20 +15,20 @@ def run (_ : Unit) : SysM Empty := do
   Sys.store .b8 (pathBuf + pathLen) 0
   let fd ← Sys.openFile pathBuf 0 0
   if fd.slt 0 then
-    fail "error: cannot open input file\n"
+    nomatch ← fail "error: cannot open input file\n"
+
+  let t ← Table.new ()
+  let buf ← Sys.alloc (chunkCap + 1)
+  let ok ← processFile t fd buf
+  let _ ← Sys.close fd
+  if !ok then
+    fail "error: read failed\n"
   else
-    let t ← Table.new ()
-    let buf ← Sys.alloc (chunkCap + 1)
-    let ok ← processFile t fd buf
-    let _ ← Sys.close fd
-    if !ok then
-      fail "error: read failed\n"
+    let written ← printResults t
+    if !written then
+      fail "error: write failed\n"
     else
-      let written ← printResults t
-      if !written then
-        fail "error: write failed\n"
-      else
-        Sys.exit 0
+      Sys.exit 0
 
 lift_program liftedRun := run via Lang.lift using [
   tableCap, tableMask, arenaCap, chunkCap, fnvOffset, fnvPrime,
